@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Horror Runner</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  margin:0;
+  overflow:hidden;
+  background:black;
+  font-family:sans-serif;
+}
+
+canvas {
+  display:block;
+  background:#111;
+}
+
+#scare {
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  display:none;
+  justify-content:center;
+  align-items:center;
+  background:black;
+  z-index:10;
+}
+
+#scare img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+#ui {
+  position:fixed;
+  top:10px;
+  left:10px;
+  color:white;
+  font-size:20px;
+}
+
+#startScreen {
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:black;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  z-index:20;
+}
+
+button {
+  padding:15px 30px;
+  font-size:20px;
+  margin-top:20px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startScreen">
+  <h1>😈 Horror Runner</h1>
+  <p>↑ 점프해서 살아남아라</p>
+  <button onclick="startGame()">게임 시작</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="scare">
+  <img id="scareImg">
+</div>
+
+<div id="ui">Score: 0</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let player, obstacles, speed, score, gameOver;
+let gravity = 0.8;
+
+let reversed = false;
+let delay = false;
+
+function resetGame(){
+  player = { x:100, y:300, w:40, h:40, dy:0, jumping:false };
+  obstacles = [];
+  speed = 6;
+  score = 0;
+  gameOver = false;
+}
+
+function startGame(){
+  document.getElementById("startScreen").style.display = "none";
+  resetGame();
+  loop();
+  spawnObstacles();
+  randomScareLoop();
+}
+
+// 모바일 터치 지원
+document.addEventListener("touchstart", jump);
+document.addEventListener("keydown", e => {
+  if(e.key === "ArrowUp") jump();
+});
+
+function jump(){
+  if(delay) return;
+
+  let canJump = !player.jumping;
+  if(reversed) canJump = false;
+
+  if(canJump){
+    player.dy = -15;
+    player.jumping = true;
+  }
+}
+
+// 장애물
+function spawnObstacles(){
+  setInterval(()=>{
+    if(gameOver) return;
+    obstacles.push({ x:canvas.width, y:340, w:30, h:60 });
+  }, 1400);
+}
+
+// 🔥 공포 이미지 (여기만 바꿔도 퀄 올라감)
+const scareImages = [
+  "https://picsum.photos/800/600?grayscale&random=1",
+  "https://picsum.photos/800/600?grayscale&random=2",
+  "https://picsum.photos/800/600?grayscale&random=3"
+];
+
+// 사운드 (무료 효과)
+const scream = new Audio("https://www.myinstants.com/media/sounds/movie_1.mp3");
+
+function scare(){
+  let type = Math.floor(Math.random()*5);
+
+  let box = document.getElementById("scare");
+  let img = document.getElementById("scareImg");
+
+  img.src = scareImages[Math.floor(Math.random()*scareImages.length)];
+  box.style.display = "flex";
+
+  scream.play();
+
+  if(type===0) reversed = true;
+  if(type===1) speed = 12;
+  if(type===2) canvas.style.filter = "blur(6px)";
+  if(type===3) delay = true;
+  if(type===4) canvas.style.transform = "rotate(180deg)";
+
+  setTimeout(()=>{
+    box.style.display = "none";
+    reversed = false;
+    speed = 6;
+    canvas.style.filter = "none";
+    canvas.style.transform = "none";
+    delay = false;
+  }, 900);
+}
+
+// 랜덤 공포 루프
+function randomScareLoop(){
+  let time = Math.random()*60000 + 30000;
+
+  setTimeout(()=>{
+    if(!gameOver){
+      scare();
+      randomScareLoop();
+    }
+  }, time);
+}
+
+// 충돌
+function hit(a,b){
+  return a.x < b.x+b.w &&
+         a.x+a.w > b.x &&
+         a.y < b.y+b.h &&
+         a.y+a.h > b.y;
+}
+
+// 게임 루프
+function loop(){
+  if(gameOver) return;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  player.y += player.dy;
+  player.dy += gravity;
+
+  if(player.y > 300){
+    player.y = 300;
+    player.jumping = false;
+  }
+
+  ctx.fillStyle="white";
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+
+  obstacles.forEach((o,i)=>{
+    o.x -= speed;
+    ctx.fillRect(o.x,o.y,o.w,o.h);
+
+    if(hit(player,o)){
+      gameOver = true;
+      setTimeout(()=>{
+        alert("💀 죽었다… Score: " + Math.floor(score));
+        location.reload();
+      },100);
+    }
+
+    if(o.x < -50) obstacles.splice(i,1);
+  });
+
+  score += 0.1;
+  document.getElementById("ui").innerText = "Score: " + Math.floor(score);
+
+  speed += 0.001;
+
+  requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
